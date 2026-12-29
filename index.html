@@ -1,0 +1,539 @@
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Шиноби битвы — Конструктор отряда</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #0d1520;
+      --bg-mid: #162231;
+      --panel-bg: rgba(19, 30, 44, 0.94);
+      --gold-main: #c89b42;
+      --gold-light: #e5be67;
+      --gold-dark: #8c6621;
+      --ember: #e06d2b;
+      --slot-bg: #182330;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(224, 109, 43, 0.14), transparent 36%),
+        radial-gradient(circle at 84% 18%, rgba(200, 155, 66, 0.12), transparent 34%),
+        radial-gradient(circle at 50% 90%, rgba(45, 92, 138, 0.18), transparent 44%),
+        linear-gradient(180deg, #0b121c 0%, #131f2e 45%, #0d1520 100%);
+      color: #f3e8d0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Тонкий фоновый орнамент тумана и искр */
+    .mist-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.28;
+      background-image:
+        radial-gradient(ellipse 60% 25% at 15% 82%, rgba(200, 155, 66, 0.12), transparent 70%),
+        radial-gradient(ellipse 55% 22% at 88% 72%, rgba(224, 109, 43, 0.11), transparent 70%),
+        radial-gradient(ellipse 70% 18% at 50% 5%, rgba(229, 190, 103, 0.08), transparent 70%);
+    }
+
+    /* Металлическая золотая рамка панели */
+    .gold-panel {
+      background: linear-gradient(180deg, rgba(24, 37, 54, 0.96) 0%, rgba(15, 24, 36, 0.97) 100%);
+      border: 1.5px solid rgba(200, 155, 66, 0.65);
+      box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.52),
+        inset 0 1px 0 rgba(229, 190, 103, 0.35),
+        inset 0 0 24px rgba(0, 0, 0, 0.35);
+      border-radius: 16px;
+    }
+
+    /* Баннер заголовка "Шиноби битвы" */
+    .title-banner {
+      position: relative;
+      background: linear-gradient(90deg, rgba(140, 102, 33, 0.12) 0%, rgba(30, 42, 58, 0.95) 18%, rgba(44, 31, 18, 0.96) 50%, rgba(30, 42, 58, 0.95) 82%, rgba(140, 102, 33, 0.12) 100%);
+      border-top: 1.5px solid #c89b42;
+      border-bottom: 1.5px solid #c89b42;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(229, 190, 103, 0.12);
+    }
+
+    .title-banner::before,
+    .title-banner::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      width: 10px;
+      height: 10px;
+      background: linear-gradient(135deg, #f3d285, #b47b24);
+      border: 1px solid #4a310e;
+      transform: translateY(-50%) rotate(45deg);
+      box-shadow: 0 0 10px rgba(229, 190, 103, 0.6);
+    }
+
+    .title-banner::before { left: 10px; }
+    .title-banner::after { right: 10px; }
+
+    /* Игровое поле 3x3 */
+    .board-stage {
+      position: relative;
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(200, 155, 66, 0.08), transparent 62%),
+        linear-gradient(180deg, #1a2636 0%, #121c29 100%);
+      border: 1px solid rgba(200, 155, 66, 0.35);
+      box-shadow: inset 0 2px 18px rgba(0, 0, 0, 0.55);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .board-stage.has-custom-bg {
+      background: #0d1520;
+    }
+
+    .board-bg-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      display: none;
+    }
+
+    .board-stage.has-custom-bg .board-bg-img {
+      display: block;
+    }
+
+    /* Контейнер сетки, позиционируется абсолютно поверх поля (поддерживает калибровку) */
+    .grid-overlay {
+      position: absolute;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      touch-action: none;
+    }
+
+    /* Отдельная клетка (слот) */
+    .grid-slot {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(145deg, rgba(28, 41, 57, 0.88), rgba(17, 26, 38, 0.92));
+      border: 1.5px solid rgba(200, 155, 66, 0.55);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.32);
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .board-stage.has-custom-bg .grid-slot {
+      background: rgba(13, 21, 32, 0.14);
+      box-shadow: none;
+    }
+
+    .board-stage.has-custom-bg.hide-idle-borders .grid-slot:not(.drag-over):not(.selected-slot) {
+      border-color: transparent !important;
+      background: transparent !important;
+    }
+
+    /* Водяной знак спирали печати внутри пустой клетки */
+    .slot-watermark {
+      position: absolute;
+      width: 58%;
+      height: 58%;
+      opacity: 0.18;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .board-stage.has-custom-bg .slot-watermark {
+      display: none;
+    }
+
+    /* Магнитное свечение при наведении перетаскиваемой иконки */
+    .grid-slot.drag-over {
+      border-color: #ffd97d !important;
+      background: rgba(229, 190, 103, 0.24) !important;
+      box-shadow:
+        0 0 0 2px rgba(255, 217, 125, 0.85),
+        0 0 22px rgba(229, 190, 103, 0.7),
+        inset 0 0 18px rgba(255, 217, 125, 0.35) !important;
+      transform: scale(1.035);
+      z-index: 12;
+      animation: pulseMagnet 0.75s ease-in-out infinite alternate;
+    }
+
+    .grid-slot.selected-slot {
+      border-color: #f5c962 !important;
+      box-shadow: 0 0 0 2px rgba(245, 201, 98, 0.75), 0 0 16px rgba(245, 201, 98, 0.45) !important;
+      z-index: 10;
+    }
+
+    @keyframes pulseMagnet {
+      from { box-shadow: 0 0 0 2px rgba(255, 217, 125, 0.7), 0 0 14px rgba(229, 190, 103, 0.5), inset 0 0 10px rgba(255, 217, 125, 0.25); }
+      to   { box-shadow: 0 0 0 3px rgba(255, 230, 150, 0.95), 0 0 28px rgba(245, 190, 72, 0.85), inset 0 0 22px rgba(255, 217, 125, 0.45); }
+    }
+
+    /* Анимация магнитного прилипания */
+    @keyframes snapBounce {
+      0%   { transform: scale(1.18); filter: brightness(1.35); }
+      55%  { transform: scale(0.95); filter: brightness(1.12); }
+      100% { transform: scale(1);    filter: brightness(1); }
+    }
+
+    .snap-anim {
+      animation: snapBounce 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .slot-character {
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .draggable-slot-item {
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .draggable-slot-item:active {
+      cursor: grabbing;
+    }
+
+    /* Кнопка удаления из слота */
+    .slot-remove-btn {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: rgba(15, 20, 28, 0.86);
+      border: 1px solid rgba(229, 190, 103, 0.8);
+      color: #ffd97d;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.16s ease, transform 0.16s ease, background 0.16s ease;
+      z-index: 15;
+      cursor: pointer;
+    }
+
+    .grid-slot:hover .slot-remove-btn,
+    .grid-slot.selected-slot .slot-remove-btn {
+      opacity: 1;
+    }
+
+    @media (hover: none) {
+      .grid-slot.has-char .slot-remove-btn {
+        opacity: 0.78;
+      }
+    }
+
+    .slot-remove-btn:hover {
+      background: #9f2929;
+      border-color: #ff9c9c;
+      color: #fff;
+      transform: scale(1.08);
+    }
+
+    /* Карточка персонажа в списке (нижнем трее) */
+    .roster-card {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      overflow: hidden;
+      background: linear-gradient(145deg, #213044, #141f2d);
+      border: 1.5px solid rgba(200, 155, 66, 0.55);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      touch-action: none;
+      cursor: grab;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.18s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .roster-card:active {
+      cursor: grabbing;
+    }
+
+    .roster-card.selected-roster {
+      border-color: #ffe08a;
+      box-shadow: 0 0 0 2px rgba(255, 217, 125, 0.8), 0 0 16px rgba(229, 190, 103, 0.55);
+      transform: translateY(-2px) scale(1.03);
+    }
+
+    .roster-card.deployed img {
+      opacity: 0.42;
+      filter: grayscale(22%);
+    }
+
+    .roster-card img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .deployed-check {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      background: rgba(8, 14, 22, 0.22);
+    }
+
+    .deployed-check span {
+      width: 32px;
+      height: 32px;
+      border-radius: 9999px;
+      background: rgba(20, 32, 46, 0.9);
+      border: 2px solid #6be56d;
+      color: #6be56d;
+      font-weight: 800;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 10px rgba(107, 229, 109, 0.45);
+    }
+
+    /* Кнопки */
+    .btn-gold {
+      background: linear-gradient(180deg, #e5be67 0%, #b9872e 100%);
+      color: #1a1204;
+      border: 1px solid #f5da94;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      font-weight: 700;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-gold:hover { filter: brightness(1.07); }
+    .btn-gold:active { transform: scale(0.97); }
+
+    .btn-dark {
+      background: linear-gradient(180deg, #243549 0%, #172331 100%);
+      color: #f3e2bb;
+      border: 1px solid rgba(200, 155, 66, 0.55);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(229, 190, 103, 0.18);
+      font-weight: 600;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .btn-dark:hover {
+      border-color: #e5be67;
+      background: linear-gradient(180deg, #2b3f57 0%, #1b2a3b 100%);
+    }
+    .btn-dark:active { transform: scale(0.97); }
+
+    /* Плавающий призрак при перетаскивании */
+    #dragGhost {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) scale(1.08);
+      border-radius: 12px;
+      border: 2px solid #ffe08a;
+      background: rgba(16, 25, 38, 0.92);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65), 0 0 22px rgba(229, 190, 103, 0.65);
+      overflow: hidden;
+      display: none;
+    }
+
+    #dragGhost img {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Красивый скроллбар для списка иконок */
+    .roster-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .roster-scroll::-webkit-scrollbar-track {
+      background: rgba(10, 16, 24, 0.6);
+      border-radius: 9999px;
+    }
+    .roster-scroll::-webkit-scrollbar-thumb {
+      background: rgba(200, 155, 66, 0.55);
+      border-radius: 9999px;
+    }
+
+    /* Ползунки калибровки */
+    input[type="range"] {
+      accent-color: #e5be67;
+    }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="mist-overlay"></div>
+
+  <div class="relative z-10 w-full max-w-6xl mx-auto px-3 py-3 sm:px-5 sm:py-5">
+    <!-- Основная адаптивная сетка: на телефоне вертикально, на широком ПК рядом -->
+    <div class="flex flex-col lg:flex-row gap-4 items-start justify-center">
+
+      <!-- ЛЕВАЯ/ВЕРХНЯЯ ЧАСТЬ: Поле 3x3 -->
+      <section class="gold-panel w-full lg:w-[500px] lg:flex-shrink-0 p-3 sm:p-4">
+        <!-- Баннер заголовка -->
+        <div class="title-banner rounded-lg py-2 px-6 mb-3 text-center">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-wide text-[#f6dfb0] drop-shadow">
+            Шиноби битвы
+          </h1>
+        </div>
+
+        <!-- Подсказка и счётчик -->
+        <div class="flex items-center justify-between gap-2 mb-2 px-1 text-xs sm:text-[13px]">
+          <span class="text-[#c9b489] leading-tight">
+            Перетащи иконку на клетку — она сама примагнитится ровно по рамке
+          </span>
+          <span id="slotCounter" class="shrink-0 px-2.5 py-1 rounded-full bg-[#101924] border border-[#c89b42]/60 text-[#f3d285] font-bold">
+            В отряде: 0 / 9
+          </span>
+        </div>
+
+        <!-- Заголовки колонок (видны на встроенном фоне, можно скрыть на своём шаблоне) -->
+        <div id="colHeaders" class="grid grid-cols-3 gap-2 text-center mb-1.5 px-2 text-xs sm:text-sm font-bold tracking-wide text-[#e8cf97]">
+          <div>Задний</div>
+          <div>Центр</div>
+          <div>Передний</div>
+        </div>
+
+        <!-- Сцена поля 3x3 -->
+        <div id="boardStage" class="board-stage" style="aspect-ratio: 1 / 1;">
+          <img id="boardBgImg" class="board-bg-img" alt="Свой фон поля" />
+          <div id="gridOverlay" class="grid-overlay"></div>
+        </div>
+
+        <!-- Быстрые действия под полем -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+          <button id="btnExportPng" class="btn-gold rounded-xl py-2.5 px-2 text-xs sm:text-[13px] flex items-center justify-center gap-1.5">
+            <span>Сохранить PNG</span>
+          </button>
+          <button id="btnClearBoard" class="btn-dark rounded-xl py-2.5 px-2 text-xs sm:text-[13px] flex items-center justify-center gap-1.5">
+            <span>Очистить поле</span>
+          </button>
+          <label class="btn-dark rounded-xl py-2.5 px-2 text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer text-center">
+            <span>Свой фон поля</span>
+            <input id="inputBgUpload" type="file" accept="image/*" class="hidden" />
+          </label>
+          <button id="btnToggleCalib" class="btn-dark rounded-xl py-2.5 px-2 text-xs sm:text-[13px] flex items-center justify-center gap-1.5">
+            <span>Настроить сетку</span>
+          </button>
+        </div>
+
+        <!-- Панель калибровки сетки (под свой скриншот/фон) -->
+        <div id="calibPanel" class="hidden mt-3 p-3 rounded-xl bg-[#0e1622]/95 border border-[#c89b42]/50 text-xs space-y-2.5">
+          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[#c89b42]/25">
+            <span class="font-bold text-[#f3d285]">Подгонка магнитных клеток под фон</span>
+            <div class="flex items-center gap-1.5">
+              <button id="btnResetCalib" class="px-2 py-1 rounded-lg bg-[#203044] hover:bg-[#2a3f59] text-[#e8cf97] border border-[#c89b42]/40">
+                Сброс сетки
+              </button>
+              <button id="btnResetBg" class="px-2 py-1 rounded-lg bg-[#3c1e1e] hover:bg-[#542828] text-[#ffb8b8] border border-[#c96a6a]/50">
+                Сбросить фон
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-x-4 gap-y-2">
+            <label class="flex flex-col gap-0.5">
+              <div class="flex justify-between"><span>Смещение X</span><span id="valX" class="text-[#e5be67]">4%</span></div>
+              <input id="calX" type="range" min="0" max="60" step="0.5" value="4" />
+            </label>
+            <label class="flex flex-col gap-0.5">
+              <div class="flex justify-between"><span>Смещение Y</span><span id="valY" class="text-[#e5be67]">4%</span></div>
+              <input id="calY" type="range" min="0" max="65" step="0.5" value="4" />
+            </label>
+            <label class="flex flex-col gap-0.5">
+              <div class="flex justify-between"><span>Ширина сетки</span><span id="valW" class="text-[#e5be67]">92%</span></div>
+              <input id="calW" type="range" min="25" max="100" step="0.5" value="92" />
+            </label>
+            <label class="flex flex-col gap-0.5">
+              <div class="flex justify-between"><span>Высота сетки</span><span id="valH" class="text-[#e5be67]">92%</span></div>
+              <input id="calH" type="range" min="20" max="100" step="0.5" value="92" />
+            </label>
+            <label class="flex flex-col gap-0.5">
+              <div class="flex justify-between"><span>Отступ X</span><span id="valGapX" class="text-[#e5be67]">2%</span></div>
+              <input id="calGapX" type="range" min="0" max="10" step="0.2" value="2" />
+            </label>
+            <label class="flex flex-col gap-0.5">
+              <div class="flex justify-between"><span>Отступ Y</span><span id="valGapY" class="text-[#e5be67]">2%</span></div>
+              <input id="calGapY" type="range" min="0" max="10" step="0.2" value="2" />
+            </label>
+            <label class="flex flex-col gap-0.5">
+              <div class="flex justify-between"><span>Скругление</span><span id="valRadius" class="text-[#e5be67]">10px</span></div>
+              <input id="calRadius" type="range" min="0" max="28" step="1" value="10" />
+            </label>
+            <label class="flex flex-col gap-0.5">
+              <div class="flex justify-between"><span>Яркость рамок</span><span id="valBorderAlpha" class="text-[#e5be67]">55%</span></div>
+              <input id="calBorderAlpha" type="range" min="0" max="100" step="5" value="55" />
+            </label>
+          </div>
+
+          <label class="inline-flex items-center gap-2 pt-1 cursor-pointer text-[#e3d2ab]">
+            <input id="chkHideIdleBorders" type="checkbox" class="rounded accent-[#e5be67]" />
+            <span>Скрывать рамки в покое (подсвечивать только при наведении)</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- ПРАВАЯ/НИЖНЯЯ ЧАСТЬ: Список иконок -->
+      <section class="gold-panel w-full lg:flex-1 p-3 sm:p-4 flex flex-col">
+        <!-- Верхняя панель списка -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm sm:text-base font-bold text-[#f3d285]">Список иконок</h2>
+            <span id="rosterCount" class="text-xs px-2 py-0.5 rounded-full bg-[#101924] text-[#c9b489] border border-[#c89b42]/35">0</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="btn-gold rounded-xl py-2 px-3.5 text-xs sm:text-[13px] cursor-pointer flex items-center gap-1.5">
+              <span>+ Загрузить иконки</span>
+              <input id="inputIconsUpload" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+            <button id="btnToggleFit" class="btn-dark rounded-xl py-2 px-2.5 text-xs" title="Режим вписывания иконок">
+              Вписывание: Целиком
+            </button>
+          </div>
+        </div>
+
+        <!-- Фильтры и быстрые переключатели -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-[#c89b42]/20">
+          <div id="filterBar" class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button data-filter="all" class="filter-pill px-2.5 py-1 rounded-full border border-[#e5be67] bg-[#e5be67] text-[#1a1204] font-bold">Все</button>
+            <button data-filter="water" class="filter-pill px-2.5 py-1 rounded-full border border-[#4f8ad8]/60 bg-[#132238] text-[#9ec8ff]">Вода</button>
+            <button data-filter="fire" class="filter-pill px-2.5 py-1 rounded-full border border-[#d86145]/60 bg-[#2e1814] text-[#ffb09c
